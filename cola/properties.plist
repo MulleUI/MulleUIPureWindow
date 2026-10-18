@@ -1,21 +1,20 @@
 {
    project =
    {
-      description="🪑 MulleUIPureWindow - Windows without Views";
+      description="Part of [MulleUI](https://github.com/MulleUI) — UIKit-shaped modular GUI libraries for mulle-objc.";
       domain="github";
       language="c";
       dialect="objc";
       name="MulleUIPureWindow";
-      version="0.1.1";
       user="MulleUI";
       repo="MulleUIPureWindow";
-      homepage="https://github.com/MulleUI/MulleUICore";
+      homepage="https://github.com/MulleUI/MulleUIPureWindow";
       license="UNLICENSED";
    };
    dependencies =
    (
       {
-         description="🛖 MulleUIApplication provides abstract classes like UIApplication and UIEvent";
+         description="Part of [MulleUI](https://github.com/MulleUI) — UIKit-shaped modular GUI libraries for mulle-objc.";
          domain="github";
          name="MulleUIApplication";
          repo="MulleUIApplication";
@@ -33,9 +32,9 @@
       {
          description="📒 Lists mulle-objc runtime information contained in executables.";
          domain="github";
-         name="mulle-objc-list";
-         repo="mulle-objc-list";
-         url="https://github.com/mulle-objc/mulle-objc-list";
+         name="mulle-objc-tools";
+         repo="mulle-objc-tools";
+         url="https://github.com/mulle-objc/mulle-objc-tools";
          user="mulle-objc";
       }
    );
