@@ -60,11 +60,12 @@
 @implementation UIPureWindow ( Frame)
 
 //
-// does a screenshot of the primary context (front buffer)
-// TODO: could grab hidden framebuffer, maybe even more easy ?
+// does a screenshot of the retained framebuffer or, if there is none,
+// of the current default window framebuffer
 //
 - (struct CGBitmap) screenshotBitmap
 {
+   id <UIFramebuffer>       framebuffer;
    id <UIGraphicsContext>   context;
    struct CGBitmap          bitmap;
    struct CGFrameInfo       frameInfo;
@@ -73,15 +74,28 @@
    context = [self activateWindowGraphicsContext];
    @autoreleasepool
    {
-      [self getFrameInfo:&frameInfo];
+      // In retained mode the rendered frame lives in the offscreen
+      // framebuffer, which is blitted to the window and swapped. The
+      // default framebuffer of the window context contains no useful
+      // data after the swap, so read the offscreen framebuffer instead.
+      framebuffer = _lastOffscreenFramebuffer;
+      if( framebuffer)
+      {
+         bitmap = [context RGBABytesBitmapOfFramebuffer:framebuffer
+                                              allocator:NULL];
+      }
+      else
+      {
+         [self getFrameInfo:&frameInfo];
 
-      rect   = CGPixelRectMake( 0,
-                                0,
-                                frameInfo.window.framebufferSize.width,
-                                frameInfo.window.framebufferSize.height);
-      bitmap = [context readFramebufferBitmap:rect
-                        framebufferBitmapType:CGFramebufferRGBABytes
-                                    allocator:NULL];
+         rect   = CGPixelRectMake( 0,
+                                   0,
+                                   frameInfo.window.framebufferSize.width,
+                                   frameInfo.window.framebufferSize.height);
+         bitmap = [context readFramebufferBitmap:rect
+                           framebufferBitmapType:CGFramebufferRGBABytes
+                                       allocator:NULL];
+      }
    }
    [self deactivateGraphicsContext:context];
 
@@ -125,7 +139,6 @@
    //       but use numbering scheme...
    return( [image writeToPNGUTF8String:filename]);
 }
-
 
 
 /***
@@ -352,3 +365,20 @@
    CGFramebufferBitmapDone( &fb);
 }
 #endif
+
+
+@implementation UIPureWindow( Debug)
+
+- (void) dumpDebugFrameToFileSequence
+{
+   id <UIPureWindowBitmapImage>   image;
+
+   if( ! (_debuggingFlags & UIWindowDebugDumpFrameToFile))
+      return;
+
+   image = [self screenshotBitmapImage];
+   if( image)
+      MulleUIWriteImageToPNGFileSequenceAsync( image, "refresh-image");
+}
+
+@end

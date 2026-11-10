@@ -11,6 +11,8 @@ endif()
 # contents selected with patternfile ??-source--sources
 #
 set( SOURCES
+src/CGCairoGraphicsContext.m
+src/CGFunctionTable+cairo-demo.m
 ../src/UIPureWindow+CGGeometry.m
 ../src/UIPureWindow+FrameInfo.m
 ../src/UIPureWindow+Frame.m
@@ -30,6 +32,8 @@ src/main-accumulate.m
 src/main-backend-retained.m
 src/main-backend-singlethread-retained.m
 src/main-backend-volatile.m
+src/main-cairo-graphics-context.m
+src/main-cairo-window-triangle.m
 src/main-context-mainretained-keep.m
 src/main-context-mainretained-nokeep.m
 src/main-context-nonretained-keep.m

@@ -184,6 +184,11 @@ struct UIInputState   _inputState;
     return _shouldClose;
 }
 
+- (void)os_cancelClose MULLE_OBJC_THREADSAFE_METHOD
+{
+    _shouldClose = NO;
+}
+
 - (void)os_show MULLE_UI_MAIN_THREAD_ONLY
 {
     // Fake implementation

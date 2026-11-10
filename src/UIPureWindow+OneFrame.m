@@ -38,6 +38,7 @@
 
 #import "import-private.h"
 
+#import "UIPureWindow+DebugPrivate.h"
 #import "UIPureWindow+FrameInfo.h"
 #import "UIPureWindow+Frame.h"
 #import "UIPureWindow+Render.h"
@@ -249,7 +250,22 @@
    displayBits  = [self renderWithFrameInfo:&frameInfo
                                 displayBits:displayBits];
    [self setNeedsRefresh:NO];
-   [self swapBuffers];
+
+   if( _backingStore == UIWindowBackingStoreRetainedOnMainThread)
+   {
+      // Rendering went offscreen on this same thread. Refresh blits it to the
+      // window and dumps the offscreen image on the way.
+      if( [self refresh])
+         [self swapBuffers];
+   }
+   else
+   {
+      // Dump the freshly rendered back buffer before swapping it. After the
+      // swap its contents are undefined.
+      [self dumpDebugFrameToFileSequence];
+      [self swapBuffers];
+   }
+
    [self setNeedsDisplayBits:displayBits];
    [self setMouseMotionEventsEnabled:[self receivesMouseMotionEvents]];
 }

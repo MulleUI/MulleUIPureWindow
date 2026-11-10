@@ -32,11 +32,16 @@
 //  ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 //  POSSIBILITY OF SUCH DAMAGE.
 //
-// Enable with environment variable "UIWindowDebuggingFlags" like so
+// Enable with the environment variable "UIWindowDebuggingFlags" like so
 //
 //    UIWindowDebuggingFlags=0xNNNN  ./mx-project.ext
 // or
-//    mulle-sde -DUIWindowDebuggingFlags=0x40 -DNSZombieEnabled=YES debug demo1
+//    mulle-sde -DUIWindowDebuggingFlags=0x40 -DNSZombieEnabled=YES run demo1
+//
+// `mulle-sde -DKEY=VALUE` defines a one-time *environment variable* for the
+// command. It is not a C compiler define. For a compiler define use:
+//
+//    mulle-sde -DCFLAGS="-DFLAG=value" craft --clean
 //
 enum
 {
@@ -81,6 +86,16 @@ enum
    UIWindowDebugRenderFrameInfo    = 0x40000000,
    UIWindowAbortOnEventOverflow    = 0x80000000,
 };
+
+
+@interface UIPureWindow( Debug)
+
+// Dump the currently rendered framebuffer if UIWindowDebugDumpFrameToFile is
+// enabled. Used by the volatile render paths; retained refresh has its own
+// offscreen-framebuffer dump.
+- (void) dumpDebugFrameToFileSequence;
+
+@end
 
 
 @interface NSObject ( UIPureWindow)

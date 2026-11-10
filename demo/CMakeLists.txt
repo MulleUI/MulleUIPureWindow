@@ -20,10 +20,26 @@ include( IDESupport OPTIONAL)
 
 include( Dependencies OPTIONAL)
 
-find_package( PkgConfig QUIET)
-if( PkgConfig_FOUND)
-   pkg_check_modules( WAYLAND_CLIENT QUIET wayland-client)
-endif()
+find_package( PkgConfig REQUIRED)
+pkg_check_modules( WAYLAND_CLIENT QUIET wayland-client)
+pkg_check_modules( CAIRO REQUIRED cairo)
+pkg_check_modules( FREETYPE REQUIRED freetype2)
+
+foreach( dir ${CAIRO_INCLUDE_DIRS})
+   include_directories( "${dir}")
+endforeach()
+foreach( dir ${FREETYPE_INCLUDE_DIRS})
+   include_directories( "${dir}")
+endforeach()
+
+# The new Cairo graphics-context demo reuses the Cairo CGFunctionTable from
+# MulleCGCairo. Compile the table (not the CGContext(cairo) category) into the
+# demo so it does not fight the NanoVG category used by the other demos.
+include_directories( "${CMAKE_CURRENT_SOURCE_DIR}/../../MulleCGCairo/src")
+include_directories( "${CMAKE_CURRENT_SOURCE_DIR}/../../MulleCGCairo/src/generic")
+include_directories( "${CMAKE_CURRENT_SOURCE_DIR}/../../MulleCGCairo/src/reflect")
+add_compile_definitions( MULLE_CG_CAIRO_BUILD=1)
+link_libraries( ${FREETYPE_LIBRARIES})
 
 foreach( SOURCE ${SOURCES})
    # get rid off src/main- prefix and .m suffix
@@ -39,6 +55,10 @@ foreach( SOURCE ${SOURCES})
    endif()
 endforeach()
 
+#
+# CGFunctionTable+cairo-demo.m includes the external MulleCGCairo Cairo
+# function table. It is a local source, so the normal scan picks it up.
+#
 foreach( MAIN_SOURCE ${DEMO_MAIN_SOURCES})
    string( LENGTH "${MAIN_SOURCE}" MAIN_SOURCE_LENGTH)
    math( EXPR MAIN_SOURCE_LENGTH "${MAIN_SOURCE_LENGTH} - 11")

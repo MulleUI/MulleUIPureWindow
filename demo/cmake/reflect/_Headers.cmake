@@ -80,6 +80,7 @@ src/generic/include.h
 # contents selected with patternfile ??-header--public-headers
 #
 set( PUBLIC_HEADERS
+src/CGCairoGraphicsContext.h
 ../src/MulleObjCDeps+MulleUIPureWindow.h
 ../src/MulleUIPureWindow.h
 ../src/UIPureWindow+FrameInfo.h

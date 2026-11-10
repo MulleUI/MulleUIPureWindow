@@ -87,6 +87,38 @@ return( [app runWindow:window]);
 - This adds the window to the shared `UIApplication`, starts the event loop, and blocks until the window closes.
 - It is the simplest entry point for a single-window retained-mode application.
 
+## Refuse a close from the window delegate
+
+A close is requested by the OS (close button, window menu, Alt+F4) or by
+`-[UIPureWindow requestClose]`, and `UIApplication` polls `-shouldClose` every
+frame. A delegate can turn that request down:
+
+```objc
+@interface Document : NSObject < UIWindowDelegate>
+@end
+
+- (BOOL) windowShouldClose:(id <UIWindow>) window
+{
+   return( [self isSaved]);
+}
+
+[window setDelegate:document];
+```
+
+- Returning `NO` takes the request back from the OS window (`-os_cancelClose`)
+  and the window stays open and usable. The user has to ask again, so a
+  delegate that puts up a "save first?" dialog does not put it up once a frame.
+- The delegate is not retained and is messaged on the main thread.
+- A window without a delegate, or with one that does not implement the message,
+  closes when asked.
+- Backends that cannot revoke a close request leave the flag standing; the
+  message is then asked again on the next poll.
+- raylib does not get this: there the window is an `RCoreOSWindow` (MulleRCore),
+  which is its own `UIWindow`, implements `-shouldClose` itself, has no
+  `UIWindowDelegate` and cannot clear raylib's close flag (raylib offers no API
+  for it). Such a window ignores the delegate and always closes when the OS asks.
+- `test/20-window/window-close-veto.m` pins the behaviour.
+
 ## Propagate OS-facing property changes before asserting on the OS window
 
 `test/20-window/window-events-test.m` demonstrates the local sync point:

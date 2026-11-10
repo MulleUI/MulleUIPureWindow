@@ -46,7 +46,7 @@ mulle-sde api cat MulleInvocationQueue
 | Keep retained buffering but stay on one thread | `UIWindowStyleRetainedOnMainThread`, `demo/src/main-backend-singlethread-retained.m`, `demo/src/main-context-mainretained-keep.m` |
 | Debug retained-thread/context handoff | `activateRenderGraphicsContext`, `deactivateRenderGraphicsContextKeepState:`, `demo/src/main-context-retained-keep.m` |
 | Debug property propagation or event masks | `discardEventsMask`, `syncOSWindowPropertyChangesIfNeeded`, `test/20-window/window-events-test.m` |
-| Capture screenshot bitmaps / PNGs | `UIWindowDebuggingFlags=0x08000000` (`UIWindowDebugDumpFrameToFile`), `writeScreenshotToPNGUTF8String:`, `src/UIPureWindow+ThreadRefresh.m`, `src/UIPureWindow+UIEvent.m` |
+| Capture screenshot bitmaps / PNGs | `UIWindowDebuggingFlags=0x08000000` (`UIWindowDebugDumpFrameToFile`), `writeScreenshotToPNGUTF8String:`, `src/UIPureWindow+ThreadRefresh.m`, `src/UIPureWindow+OneFrame.m`, `src/UIPureWindow+UIEvent.m` |
 | Debug queue/timer wakeups | `addTimer:`, `handleRetainedTimer:`, `invocationQueueForNameUTF8String:`, `pollInvocationQueues`, `test/60-invocationqueue/queue.m` |
 | Debug scripted input | `test/50-eventplayer/dummy-replay.m`; keep `test/50-eventplayer/eventplayer-dispatch.m` as obsolete reference only |
 
@@ -57,7 +57,7 @@ mulle-sde api cat MulleInvocationQueue
 - Treat `frameCallback` as a mode switch, not an extra hook. Once it is set, the header says UIView and CAAnimation handling are skipped for that frame path.
 - Use `processOneFrame` or `renderAndSwapOneFrame` only for non-retained or main-thread-retained probes. `src/UIPureWindow+OneFrame.h` and `src/UIPureWindow+OneFrame.m` explicitly keep them out of the fully retained path.
 - Missing `[app addWindow:window]` is a common false lead. Timers require it, and several tests add the window before asserting on render/event behavior.
-- For screenshot-focused repros, prefer `mulle-sde -DUIWindowDebuggingFlags=0x08000000 run --mulleui-frames 1 --mulleui-trace 0 demo` to keep frame count and trace start deterministic.
+- For screenshot-focused repros, use enough frames: `mulle-sde -DUIWindowDebuggingFlags=0x08000000 run --mulleui-frames 30 --mulleui-trace-off --timeout 60 demo`. Frame dumping works in all three backing-store modes: volatile/non-retained dumps the freshly rendered back buffer before the swap; retained and retained-on-main dump the offscreen image in `refresh`. This writes numbered `refresh-image*.png` files in the working directory; one frame can exit before the PNG is flushed, so inspect several frames. `--mulleui-trace 0` starts tracing at frame 0 and floods the log; it does not disable tracing. If the PNG is all black, the capture failed; that is not an image-decoding problem. `-D` sets a one-time runtime environment variable, not a compiler define.
 
 ## Verify and report
 

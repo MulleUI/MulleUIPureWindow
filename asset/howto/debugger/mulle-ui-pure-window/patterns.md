@@ -35,16 +35,24 @@ Equivalent `mulle-sde run` entrypoint:
 mulle-sde run --mulleui-frames 1 --mulleui-trace 20 demo
 ```
 
+- `--mulleui-trace 0` starts tracing at frame 0 and floods the log. Use
+  `--mulleui-trace-off` when you only need a bounded screenshot run.
+- `--mulleui-frames` ignores the default `MULLE_SDE_RUN_TIMEOUT`; add
+  `--timeout <s>` to impose a wall-clock limit.
+
 ## Dump screenshot bitmaps for refresh-path debugging
 
 Use the screenshot dump flag from `src/UIPureWindow+DebugPrivate.h`:
 
 ```bash
-mulle-sde -DUIWindowDebuggingFlags=0x08000000 run --mulleui-frames 1 demo
+mulle-sde -DUIWindowDebuggingFlags=0x08000000 run --mulleui-frames 30 demo
 ```
 
 - `0x08000000` is `UIWindowDebugDumpFrameToFile`.
-- Refresh rendering then writes `refresh-image*.png` via `MulleUIWriteImageToPNGFileSequenceAsync` in `src/UIPureWindow+ThreadRefresh.m`.
+- Frame dumping works in all three backing-store modes: volatile/non-retained dumps the freshly rendered back buffer before the swap; retained and retained-on-main dump the offscreen image in `refresh`.
+- Use enough frames. A single frame can exit before the PNG is flushed.
+- `-D` sets a one-time runtime environment variable for the command, not a compiler define.
+- Retained refresh writes `refresh-image*.png` via `MulleUIWriteImageToPNGFileSequenceAsync` in `src/UIPureWindow+ThreadRefresh.m`; the volatile path does the same in `src/UIPureWindow+OneFrame.m`.
 
 ## Bracket the render pipeline before touching app code
 

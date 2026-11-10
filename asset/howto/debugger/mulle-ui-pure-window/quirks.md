@@ -28,21 +28,27 @@
 - `src/UIPureWindow+NSTimer.h` requires the window to be added to `UIApplication` before timers are added. Missing registration looks like a timer or wakeup bug.
 - Prefer the window's named `MulleInvocationQueue` registry over ad-hoc queue storage so `pollInvocationQueues` and teardown remain coupled to the window lifecycle.
 - `UIWindowDebuggingFlags` and `UIDebuggingFlags` are sampled in `+initialize` in `src/UIPureWindow.m`; set them before process start.
-- `UIPureWindowStartTraceAtFrame` is not independent of `UIPureWindowMaxRenderedFrames`; the initializer adds the trace start to the max frame count.
+- `UIPureWindowStartTraceAtFrame` is not independent of `UIPureWindowMaxRenderedFrames`; the initializer adds the trace start to the max frame count. `off`, `no`, and `none` disable tracing.
 - `test/50-eventplayer/eventplayer-dispatch.m` is intentionally obsolete. Use `test/50-eventplayer/dummy-replay.m` when you need a supported event-player reference.
 
 ## Screenshot bitmap capture flags
 
 - `UIWindowDebugDumpFrameToFile` is the screenshot dump flag (`0x08000000`) in `src/UIPureWindow+DebugPrivate.h`.
-- With that flag enabled, refresh code writes PNG sequences via `MulleUIWriteImageToPNGFileSequenceAsync( image, "refresh-image")` in `src/UIPureWindow+ThreadRefresh.m`.
+- With that flag enabled, retained refresh writes PNG sequences via `MulleUIWriteImageToPNGFileSequenceAsync( image, "refresh-image")` in `src/UIPureWindow+ThreadRefresh.m`; volatile/non-retained does the same in `src/UIPureWindow+OneFrame.m`.
 - In debug builds, `F7` triggers `[window writeScreenshotToPNGUTF8String:"screenshot.png"]` via `acceptDebugKeyboardEvent:` in `src/UIPureWindow+UIEvent.m`.
+- `UIWindowDebuggingFlags` and `UIDebuggingFlags` are read with `getenv` in `+initialize` (`src/UIPureWindow.m`). They are runtime environment variables, not compiler defines.
+- `mulle-sde -DKEY=VALUE` defines a one-time environment variable for the command, so the examples below work as written. Use `-DCFLAGS="-DFLAG=value"` only for actual compiler definitions.
 - Use `mulle-sde run` helpers with env flags when reproducing screenshot issues, for example:
 
 ```bash
-mulle-sde -DUIWindowDebuggingFlags=0x08000000 run --mulleui-frames 1 --mulleui-trace 0 demo
+mulle-sde -DUIWindowDebuggingFlags=0x08000000 run --mulleui-frames 30 --mulleui-trace-off demo
 ```
 
+- Frame dumping works in all three backing-store modes: volatile/non-retained dumps the freshly rendered back buffer before the swap; retained and retained-on-main dump the offscreen image in `refresh`.
+- Use enough frames. A single frame can exit before the PNG is flushed.
 - `--mulleui-frames` maps to `UIPureWindowMaxRenderedFrames` and `--mulleui-trace` maps to `UIPureWindowStartTraceAtFrame`; both are useful to make screenshot repros deterministic.
+- `--mulleui-trace 0` starts tracing at the first frame and is noisy, it does not disable tracing. Use `--mulleui-trace-off` for quiet screenshot runs.
+- A frame-bounded run ignores the default `MULLE_SDE_RUN_TIMEOUT`. Pass `--timeout <s>` if you also want a wall-clock limit.
 
 ## Framerate gate — `UIWindowFrameRateAsync` is completely silent
 

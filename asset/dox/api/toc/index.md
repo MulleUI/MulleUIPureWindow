@@ -290,12 +290,19 @@ UIWindowDisplayBits
 ```c
 struct CGFrameInfo
 {
-   mulle_absolutetime_t   timestamp;        // Frame start time
-   mulle_relativetime_t   elapsed;          // Time since last frame
-   NSUInteger             numberOfFrames;   // Total frames rendered
-   // Additional timing and state fields...
+   struct CGWindowInfo     window;
+   struct CGPixelRect      viewportFrame;
+   float                   alpha;
+   mulle_absolutetime_t    now;             // absolute frame timestamp
+   mulle_relativetime_t    refreshRate;     // monitor refresh rate
+   mulle_relativetime_t    frameRate;       // requested frame rate
+   uintptr_t               debuggingFlags;
 };
 ```
+
+There is no per-frame delta field. Compute it from `now` and your previous
+timestamp. The game template uses `(now - lastTime) * 60.0` as a frame-scaled
+delta and divides by `60.0` for wall-clock seconds.
 
 #### `struct UIWindowFrameStatistics`
 **Purpose:** Tracks frame timing for performance adaptation.

@@ -102,6 +102,38 @@
 }
 
 
+- (id <UIResponder>) defaultButton
+{
+   return( _defaultButton);
+}
+
+
+// not retained, the view hierarchy owns the button
+- (void) setDefaultButton:(id <UIResponder>) button
+{
+   UIWindowEventLog( nil, "defaultButton: %#@", button);
+
+   _defaultButton = button;
+}
+
+
+//
+// A key equivalent is a shortcut, so it is not tied to the focus: ask the
+// whole view hierarchy (which starts at the root view) and let the first view
+// that wants the key have it. Only the key down counts, a key up would run the
+// shortcut a second time.
+//
+- (BOOL) performKeyEquivalent:(UIKeyboardEvent *) event
+{
+   if( ! _responder)
+      return( NO);
+   if( [event action] == UIEventButtonActionUp)
+      return( NO);
+
+   return( [_responder performKeyEquivalent:event]);
+}
+
+
 - (UIInputEvent *) acceptKeyboardEvent:(UIKeyboardEvent *) event
 {
    NSUInteger   key;
@@ -112,15 +144,50 @@
                         (long) [event scanCode],
                         (long) [event keyModifiers]);
 
+   // only react to the key going down (repeat included), or a Tab would
+   // traverse twice, once for keyDown and once for keyUp
+   if( [event action] == UIEventButtonActionUp)
+      return( event);
+
    key       = [event key];
    modifiers = [event keyModifiers];
    switch( key)
    {
-   case 258  : // TAB
+   case UIEventKeyTab :
       if( modifiers & UIEventKeyModifierShift)
          [[self previousFirstResponder] becomeFirstResponder];
       else
          [[self nextFirstResponder] becomeFirstResponder];
+      return( nil);
+
+   case UIEventKeyEscape :
+      //
+      // Everything above the first responder has had its chance (a menu
+      // closes on Escape in its own responder chain), so this is only the
+      // default: end what is going on by dropping the focus, which stops
+      // text editing and clears a focus ring. Without a focus there is
+      // nothing to cancel.
+      //
+      if( ! _firstResponder || ! [_firstResponder canResignFirstResponder])
+         return( event);
+      [_firstResponder resignFirstResponder];
+      return( nil);
+
+   case UIEventKeyEnter :
+   case UIEventKeyKeypadEnter :
+      //
+      // The default button acts for the whole window, that is the point of
+      // it. A control that has the focus clicks itself and consumes Return
+      // before this runs, so a focused button still wins.
+      //
+      if( ! _defaultButton)
+         return( event);
+      if( ! [((id) _defaultButton) respondsToSelector:@selector( performClickAndTargetActionCallbacks:)])
+      {
+         UIWindowEventLog( event, "defaultButton %#@ can not click", _defaultButton);
+         return( event);
+      }
+      [((id) _defaultButton) performClickAndTargetActionCallbacks:event];
       return( nil);
    }
    return( event);

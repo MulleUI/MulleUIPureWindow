@@ -267,6 +267,7 @@
    // keep eventType in sync with event, whenever event changes
    eventType = [event eventType];
 
+
    switch( eventType)
    {
    case UIEventTypePresses :
@@ -346,6 +347,20 @@
    //      [self dump];
 
 
+   //
+   // Key equivalents are shortcuts (Ctrl+Z, Ctrl+S) and are not tied to the
+   // focus, so they get the key before it is dispatched to the first
+   // responder. Whatever nobody takes as a shortcut continues normally.
+   //
+   if( eventType == UIEventTypePresses)
+   {
+      if( [self performKeyEquivalent:(UIKeyboardEvent *) event])
+      {
+         UIWindowEventLog( event, "Key equivalent took event %#@", event);
+         return( nil);
+      }
+   }
+
    // The first responder ... receives key events, motion events, 
    // and action messages, among others. (Mouse events and multitouch events 
    // first go to the view that is under the mouse pointer or finger)
@@ -379,6 +394,19 @@
    {
       return( event);
 //         event = [self->_view handleMouseMotionEvent:(UIMouseMotionEvent *) event];
+   }
+
+   //
+   // The window is not a responder, so it can't be reached by walking
+   // -nextResponder. But it owns window wide key handling (Tab traversal) and
+   // gets the event once the first responder has declined it. Do this before
+   // the hit-test fallthrough below, so that a window wide key isn't acted on
+   // by whatever happens to be under the mouse pointer.
+   //
+   if( event && eventType == UIEventTypePresses)
+   {
+      event     = [self acceptKeyboardEvent:(UIKeyboardEvent *) event];
+      eventType = [event eventType];
    }
 
    if( [event isInputEvent])

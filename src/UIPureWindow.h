@@ -117,6 +117,16 @@ typedef NSUInteger   UIWindowBackingStoreType;
 // updates.
 //
 
+// MEMO: UIWindowStyleAntiAlias is the user's "anti-alias" intent, not an
+//       MSAA flag. Backends implement it with edge AA (nanovg) or MSAA
+//       (GLFW), preferring MSAA.
+//
+//       In volatile mode there is no offscreen buffer to resolve MSAA into,
+//       so UIPureWindow maps UIWindowStyleAntiAlias to
+//       UIWindowStyleForceEdgeAntiAlias. The window framebuffer stays
+//       single-sample and glReadPixels readback works. An explicit MSAA
+//       opt-in for volatile mode needs another hint, which is deferred.
+//
 // as UIWindowStyleMaskDefault, but not retained (duh)
 #define UIWindowStyleMaskNonRetained \
    (UIWindowStyleResizable\
@@ -317,6 +327,12 @@ struct MulleClickDragDifferentiator
    struct MulleClickDragDifferentiator     _clickOrDrag;
    id <UIResponder>                _firstResponder;
    id <UIResponder>                _responder;     // typically root UIView
+   // not retained, owned by the view hierarchy. Acts on Return, whether it
+   // has the focus or not
+   id <UIResponder>                _defaultButton;
+
+   // not retained, the owner of the window. Asked by -shouldClose
+   id <UIWindowDelegate>           _delegate;
 
    // 0: unchecked 1:found -1:non found
    int                             _initialFirstResponderState;
@@ -405,6 +421,11 @@ struct MulleClickDragDifferentiator
 // used for MulleUIPerformance (actually retained!)
 // rename to something other than Delegate framePainter ?
 @property( retain) id <UIWindowFrameDelegate>      frameDelegate;
+
+// The owner of the window, not retained. It is asked before the window closes
+// and can refuse (see UIWindowDelegate). Closing a window is decided on the
+// main thread, so the delegate is messaged from there.
+@property( assign) id <UIWindowDelegate>          delegate;
 
 // default is 1.0/60.0. Only for use in async configuration
 @property( assign) mulle_relativetime_t            asyncAnimationRate;

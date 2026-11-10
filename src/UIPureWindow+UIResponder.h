@@ -52,6 +52,19 @@
 - (id <UIResponder>) previousFirstResponder;
 - (id <UIResponder>) nextFirstResponder;
 
+//
+// The default button is clicked by Return, even though it does not have the
+// focus. It is not retained, the view hierarchy owns it.
+//
+- (id <UIResponder>) defaultButton;
+- (void) setDefaultButton:(id <UIResponder>) button;
+
 - (UIInputEvent *) acceptKeyboardEvent:(UIKeyboardEvent *) event;
+
+//
+// Key equivalents (shortcuts) are offered the key before it is dispatched to
+// the first responder. Returns YES if the view hierarchy took the key.
+//
+- (BOOL) performKeyEquivalent:(UIKeyboardEvent *) event;
 
 @end

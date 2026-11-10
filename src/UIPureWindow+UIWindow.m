@@ -224,6 +224,11 @@ mulle_relativetime_t    UIWindowGetAnimationRate( UIPureWindow *self)
    displayBits  = [self renderWithFrameInfo:&frameInfo
                                 displayBits:displayBits];
 
+   // Volatile has no refresh phase, so dump its freshly rendered back buffer
+   // here, before swapping. Retained modes dump from refresh instead.
+   if( _backingStore == UIWindowBackingStoreVolatile)
+      [self dumpDebugFrameToFileSequence];
+
    // no refresh in UIWindowBackingStoreVolatile
    // in the UIWindow case this
    if( _backingStore == UIWindowBackingStoreRetainedOnMainThread)

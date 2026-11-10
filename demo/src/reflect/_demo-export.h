@@ -13,6 +13,7 @@
 #define _demo__export_h__
 
 
+#import "CGCairoGraphicsContext.h"
 #import "MulleObjCDeps+MulleUIPureWindow.h"
 #import "MulleUIPureWindow.h"
 #import "UIPureWindow.h"

@@ -60,16 +60,6 @@
 @end
 
 
-// haveGraphicsContext is implemented by the concrete OS window classes
-// (GLFWOSWindow, SDLOSWindow) but is not part of the UIOSWindow protocol.
-// Declare it here so the compiler knows the BOOL signature at the call site.
-@interface NSObject ( UIPureWindowOSWindowGraphicsContext)
-
-- (BOOL) haveGraphicsContext;
-
-@end
-
-
 @implementation  UIWindowFrameDelegate
 
 - (void) window:(UIPureWindow *) window
@@ -363,8 +353,14 @@ void   UIWindowDisplayFrameStatisticsUpdate( struct UIWindowFrameStatistics *sta
    s = getenv( "UIPureWindowStartTraceAtFrame");
    if( s)
    {
-      _startTraceFrames   = atol( s);
-      _maxRenderedFrames += _startTraceFrames;
+      if( ! strcmp( s, "off") || ! strcmp( s, "no") || ! strcmp( s, "none") ||
+          atol( s) < 0)
+         _startTraceFrames = (NSUInteger) -1L;
+      else
+      {
+         _startTraceFrames   = atol( s);
+         _maxRenderedFrames += _startTraceFrames;
+      }
    }
    else
       _startTraceFrames = (NSUInteger) -1L;
@@ -468,6 +464,22 @@ void   UIWindowDisplayFrameStatisticsUpdate( struct UIWindowFrameStatistics *sta
    //
    styleMask = [osWindowClass effectiveWindowStyleMask:styleMask
                                          graphicsHints:hints];
+
+   //
+   // In volatile mode the window framebuffer is the render target. There is
+   // no offscreen buffer to resolve MSAA from, and a multisampled default
+   // framebuffer breaks glReadPixels. Honor the anti-alias intent with edge
+   // AA instead, so readback keeps working. An explicit MSAA opt-in for
+   // volatile mode needs a separate hint and is deferred.
+   //
+   if( ! (styleMask & (UIWindowStyleRetained|UIWindowStyleRetainedOnMainThread)))
+   {
+      if( styleMask & UIWindowStyleAntiAlias)
+      {
+         styleMask &= ~UIWindowStyleAntiAlias;
+         styleMask |= UIWindowStyleForceEdgeAntiAlias;
+      }
+   }
 
    // if you want to create a "manual" offscreen window, this is not going
    // to be visible ever. It is kinda wasteful to have this anything else than
@@ -861,9 +873,33 @@ void   UIWindowDisplayFrameStatisticsUpdate( struct UIWindowFrameStatistics *sta
 }
 
 
+//
+// A close request is a sticky flag in the OS window and UIApplication polls
+// this method every frame. So the delegate is asked once per request and a
+// refusal takes the request back, instead of answering "no" once a frame (a
+// delegate that wants to put up a dialog would put it up 60 times a second
+// otherwise). The user has to ask again, like on macOS.
+//
 - (BOOL) shouldClose
 {
-   return( [_OSWindow os_windowShouldClose]);
+   id <UIWindowDelegate>   delegate;
+
+   if( ! [_OSWindow os_windowShouldClose])
+      return( NO);
+
+   delegate = _delegate;
+   if( delegate && [delegate respondsToSelector:@selector( windowShouldClose:)])
+   {
+      if( ! [delegate windowShouldClose:self])
+      {
+         UIWindowLog( "delegate refused to close, withdrawing request");
+         if( [_OSWindow respondsToSelector:@selector( os_cancelClose)])
+            [_OSWindow os_cancelClose];
+         return( NO);
+      }
+   }
+
+   return( YES);
 }
 
 

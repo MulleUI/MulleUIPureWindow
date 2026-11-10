@@ -39,7 +39,7 @@ Setting `[window setOpaque:YES]` (from `src/UIPureWindow.h`) tells the render pi
 
 ## Screenshot timing matters
 
-`screenshotBitmap` and related methods in `src/UIPureWindow+Frame.h` capture the last rendered framebuffer. In retained mode the render thread owns the offscreen buffer, so the screenshot may lag one frame behind the display. Use only from the main thread and call after a `setNeedsRefresh` cycle completes.
+`screenshotBitmap` and related methods in `src/UIPureWindow+Frame.h` capture the last rendered framebuffer: the retained offscreen buffer when present, otherwise the volatile front buffer. In retained mode the render thread owns the offscreen buffer, so the screenshot may lag one frame behind the display. Use only from the main thread and call after a frame/refresh cycle completes.
 
 ## Loop selection and test guidance
 

@@ -44,6 +44,13 @@
 #import "UIPureWindow+Render.h"
 #import "UIPureWindow+UIGraphicsContext.h"
 
+// Declared here as well so this builds against an older MulleUIApplication
+// header. The methods are part of UIGraphicsContext in current headers.
+@protocol UIPureWindowSameThreadFramebuffer
+- (id) repossessDrawnFramebuffer;
+- (void) recycleRenderedFramebuffer:(id) framebuffer;
+@end
+
 /////// If we acquire a framebuffer from the other context, then we will get it
 /////// autoreleased into our context. We must create a shared image from it.
 /////// (already have the code for that). The problem in general is, that the
@@ -97,7 +104,10 @@
 
       // TODO: voodoo barrier, should be useless
       // [_offscreenContext barrier];
-      framebuffer = [_offscreenContext acquireRenderedFramebuffer];
+      if( _backingStore == UIWindowBackingStoreRetainedOnMainThread)
+         framebuffer = [(id <UIPureWindowSameThreadFramebuffer>) _offscreenContext repossessDrawnFramebuffer];
+      else
+         framebuffer = [_offscreenContext acquireRenderedFramebuffer];
       if( framebuffer)
       {
          UIWindowSwapLog( "Acquired freshly drawn framebuffer %#@", framebuffer);
@@ -246,7 +256,10 @@
    // contents are cleared. I deem this as a) super-super unlikely
    // b) acceptable. I mean you have to run with a framerate of 1000s and
    // the blit has to be slower than two frames of rendering...
-   [_offscreenContext recycleAcquiredRenderedFramebuffer:_lastOffscreenFramebuffer];
+   if( _backingStore == UIWindowBackingStoreRetainedOnMainThread)
+      [(id <UIPureWindowSameThreadFramebuffer>) _offscreenContext recycleRenderedFramebuffer:_lastOffscreenFramebuffer];
+   else
+      [_offscreenContext recycleAcquiredRenderedFramebuffer:_lastOffscreenFramebuffer];
    [_lastOffscreenFramebuffer autorelease];
    _lastOffscreenFramebuffer = [framebuffer retain];
 }

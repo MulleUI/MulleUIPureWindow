@@ -11,4 +11,40 @@ if( MULLE_TRACE_INCLUDE)
    message( STATUS "# Include \"${CMAKE_CURRENT_LIST_FILE}\"" )
 endif()
 
-# there are no libraries in the sourcetree
+#
+# Generated from sourcetree: 3D669151-65D7-4ADF-8E5E-50DC512C757A;cairo;no-build,no-cmake-inherit,no-delete,no-dependency,no-fs,no-header,no-import,no-share,no-update;
+# Disable with : `mulle-sourcetree mark cairo `
+# Disable for this platform: `mulle-sourcetree mark cairo no-cmake-platform-${MULLE_UNAME}`
+# Disable for a sdk: `mulle-sourcetree mark cairo no-cmake-sdk-<name>`
+#
+if( COLLECT_ALL_LOAD_OS_SPECIFIC_LIBRARIES_AS_NAMES)
+   list( APPEND ALL_LOAD_OS_SPECIFIC_LIBRARIES "cairo")
+else()
+   if( NOT CAIRO_LIBRARY)
+      foreach( _TMP_CAIRO_LIBRARY_TARGET cairo)
+         if( TARGET ${_TMP_CAIRO_LIBRARY_TARGET})
+            set( CAIRO_LIBRARY ${_TMP_CAIRO_LIBRARY_TARGET})
+            break()
+         endif()
+      endforeach()
+      if( NOT CAIRO_LIBRARY)
+         find_library( CAIRO_LIBRARY NAMES
+            cairo
+         )
+      endif()
+      message( STATUS "CAIRO_LIBRARY is ${CAIRO_LIBRARY}")
+   endif()
+   if( CAIRO_LIBRARY)
+         #
+         # Add CAIRO_LIBRARY to ALL_LOAD_OS_SPECIFIC_LIBRARIES list.
+         # Disable with: `mulle-sourcetree mark cairo no-cmake-add`
+         #
+         if( NOT ${CAIRO_LIBRARY} IN_LIST ALL_LOAD_OS_SPECIFIC_LIBRARIES)
+            list( APPEND ALL_LOAD_OS_SPECIFIC_LIBRARIES ${CAIRO_LIBRARY})
+         endif()
+         # intentionally left blank
+   else()
+      # Disable with: `mulle-sourcetree mark cairo no-require-link`
+      message( SEND_ERROR "CAIRO_LIBRARY was not found in cairo")
+   endif()
+endif()

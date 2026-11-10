@@ -2,6 +2,7 @@
       { @selector( MulleObjCDeps), @selector( MulleUIApplication) },      // 3c20656f;MulleObjCDeps;55c305e6;MulleUIApplication
       { @selector( NSObject), @selector( UIPureWindow) },      // b3a66256;NSObject;8d169152;UIPureWindow
       { @selector( UIPureWindow), @selector( CGGeometry) },      // 8d169152;UIPureWindow;3ab12270;CGGeometry
+      { @selector( UIPureWindow), @selector( Debug) },      // 8d169152;UIPureWindow;a6103382;Debug
       { @selector( UIPureWindow), @selector( Frame) },      // 8d169152;UIPureWindow;e7ac1465;Frame
       { @selector( UIPureWindow), @selector( FrameInfo) },      // 8d169152;UIPureWindow;5baa516b;FrameInfo
       { @selector( UIPureWindow), @selector( InvocationQueue) },      // 8d169152;UIPureWindow;79d7752e;InvocationQueue
