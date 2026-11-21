@@ -43,6 +43,12 @@
 //
 @interface UIPureWindow( FrameInfo)
 
+// The single source for CGFrameInfo.now. Returns the application clock, so
+// during --mulleui-fast-forward the frame callback sees the same (simulated)
+// time as timers and invocations. Falls back to the wall clock when there is
+// no application (early or application-less use).
+- (mulle_absolutetime_t) frameClockTime   MULLE_OBJC_THREADSAFE_METHOD;
+
 - (void) getFrameInfo:(struct CGFrameInfo *) info     MULLE_OBJC_THREADSAFE_METHOD;
 - (void) syncFrameInfo:(struct CGFrameInfo *) info    MULLE_OBJC_THREADSAFE_METHOD;
 

@@ -1,0 +1,15 @@
+no delegate:           close
+delegate without msg:  close
+first request:         stay
+asked:                 1
+request withdrawn:     yes
+polled again:          stay
+asked:                 1
+second request:        close
+asked:                 2
+refusing 1:            stay
+refusing 2:            stay
+refusing 3:            stay
+asked:                 5
+request withdrawn:     yes
+delegate removed:      close

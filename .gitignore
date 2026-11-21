@@ -92,3 +92,5 @@ demo/demo.sublime-project
 *.orig
 *.workspace
 *.*-workspace
+BUGREPORT-*.md
+FEATURE-*.md

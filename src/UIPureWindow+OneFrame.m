@@ -75,7 +75,10 @@
 #define us( x)    (long) ((x) * 1000)
 #define ms( x)    (long) (us(x) * 1000)
 
-#define THREAD_WAIT_PERIOD  ms( 0.5)
+// Matches UIApplication's default file descriptor latency: one wake per tick.
+// It was 0.5 ms, which woke every worker thread 2000 times a second for no
+// reason (see MATCHPLAN-UIAPPLICATION-RUNLOOP.md).
+#define THREAD_WAIT_PERIOD  ms( 8.333)
 
 
 - (NSUInteger) waitForEventsUntil:(mulle_absolutetime_t) then
@@ -125,7 +128,12 @@
       }
 
       now  = mulle_absolutetime_now();
-      diff = now - then;
+
+      // remaining time, not elapsed time: a negative value would read as
+      // "poll now" in every backend and turn this loop into a busy wait
+      diff = then - now;
+      if( diff < 0.0)
+         diff = 0.0;
 
       if( ! isMainThread)
       {
@@ -207,6 +215,10 @@
    assert( [NSThread mulleIsMainThread]);
    assert( _backingStore != UIWindowBackingStoreRetained && "Don't call eventHandlingWithFrameRate on a UIWindowStyleRetained window");
 
+   // no OS input during a fast-forward, determinism dies on a stray keystroke
+   if( _presentationSuppressed)
+      return;
+
 
    /*
     * Event handling.
@@ -251,19 +263,26 @@
                                 displayBits:displayBits];
    [self setNeedsRefresh:NO];
 
-   if( _backingStore == UIWindowBackingStoreRetainedOnMainThread)
+   if( ! _presentationSuppressed)
    {
-      // Rendering went offscreen on this same thread. Refresh blits it to the
-      // window and dumps the offscreen image on the way.
-      if( [self refresh])
+      if( _backingStore == UIWindowBackingStoreRetainedOnMainThread)
+      {
+         // Rendering went offscreen on this same thread. Refresh blits it to the
+         // window and dumps the offscreen image on the way.
+         if( [self refresh])
+            [self swapBuffers];
+      }
+      else
+      {
+         // Dump the freshly rendered back buffer before swapping it. After the
+         // swap its contents are undefined.
+         [self dumpDebugFrameToFileSequence];
          [self swapBuffers];
-   }
-   else
-   {
-      // Dump the freshly rendered back buffer before swapping it. After the
-      // swap its contents are undefined.
-      [self dumpDebugFrameToFileSequence];
-      [self swapBuffers];
+      }
+
+      // deferred from renderWithFrameInfo:, so the dump above still happens
+      if( _exitAfterFrame)
+         exit( 0);
    }
 
    [self setNeedsDisplayBits:displayBits];
@@ -295,6 +314,66 @@
 - (BOOL) processOneFrame
 {
    return( [self processOneFrame:UIWindowFrameRateUnsynced]);
+}
+
+
+//
+// Run frames as fast as possible with a simulated clock and no presentation.
+// The frame duration comes from the window's own frame rate, which has to be
+// captured before unsynced is forced (unsynced has no invertible rate).
+//
+- (void) advanceUnpacedByFrames:(NSUInteger) frames
+{
+   struct CGFrameInfo     frameInfo;
+   UIWindowDisplayBits    displayBits;
+   mulle_relativetime_t   dt;
+   mulle_relativetime_t   rate;
+   mulle_relativetime_t   restoreRate;
+   NSUInteger             i;
+
+   assert( [NSThread mulleIsMainThread]);
+   assert( _application);
+
+   if( ! frames)
+      return;
+
+   // synced is -INFINITY, unsynced 0.0: keep the raw value for restoring and
+   // use 60 Hz as the step when there is no numeric rate
+   restoreRate = [self frameRate];
+   rate        = restoreRate;
+   if( rate <= 0.0)
+      rate = 60.0;
+   dt = 1.0 / rate;
+
+   _presentationSuppressed = YES;
+   [_application setTimeSimulated:YES];
+   [self setFrameRate:UIWindowFrameRateUnsynced];
+   if( _backingStore == UIWindowBackingStoreRetained)
+   {
+      // the thread has not started yet, so drive the frame here without swap
+      for( i = 0; i < frames; i++)
+      {
+         [_application advanceTimeBy:dt];
+         displayBits  = [self needsDisplayBitsClearIfSet];
+         displayBits |= UIWindowDisplayNeedsDisplay;
+         [self getFrameInfo:&frameInfo];
+         displayBits  = [self renderWithFrameInfo:&frameInfo
+                                      displayBits:displayBits];
+         [self setNeedsRefresh:NO];
+         [self setNeedsDisplayBits:displayBits];
+      }
+   }
+   else
+   {
+      for( i = 0; i < frames; i++)
+      {
+         [_application advanceTimeBy:dt];
+         [self processOneFrame];
+      }
+   }
+   [self setFrameRate:restoreRate];
+   [_application setTimeSimulated:NO];
+   _presentationSuppressed = NO;
 }
 
 @end

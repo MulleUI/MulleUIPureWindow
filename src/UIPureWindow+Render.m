@@ -65,6 +65,9 @@
    BOOL         doClearFramebufferColor;
    CGHexColor   backgroundHexColor;
 
+   if( _presentationSuppressed)
+      return;
+
    if( _willClearCallback && ! (*_willClearCallback)( self, context, info))
       return;
 
@@ -311,6 +314,9 @@ UIWindowDisplayBits
 //
 - (void) render_requestFakeMouseEventIfNeeded:(UIWindowDisplayBits) displayBits
 {
+   if( _presentationSuppressed)
+      return;
+
    if( displayBits & UIWindowDisplayNeedsMouseEvent)
       UIWindowEventLogVerbose( nil, "requesting fake mouse motion event");
 
@@ -323,7 +329,12 @@ UIWindowDisplayBits
 {
    UIWindowDisplayBits  returnBits;
 
-   [self activateRenderGraphicsContext];
+   // while skipping, draw into a context that paints nothing; if the OS window
+   // has no such class, fall back to the real context with presentation off
+   if( _presentationSuppressed)
+      _renderGraphicsContext = [self _nullRenderGraphicsContext];
+   if( ! _renderGraphicsContext)
+      [self activateRenderGraphicsContext];
 
    @autoreleasepool // THIS IS IMPORTANT TO COLLECT CGLAYERS WHILE THE PROPER CONTEXT IS ALIVE
    {
@@ -333,7 +344,7 @@ UIWindowDisplayBits
                                   UIWindowDisplayBitsUTF8String( displayBits));
 
       // for demos (memo: thread safety question
-      if( _styleMask & UIWindowStyleInputPolling)
+      if( (_styleMask & UIWindowStyleInputPolling) && ! _presentationSuppressed)
          [_renderGraphicsContext setInputState:[self polledInputState]];
 
       else
@@ -403,10 +414,13 @@ UIWindowDisplayBits
    MulleWindowProfileEnd();
 
 
-   if( ++_renderedFrames == _maxRenderedFrames && _maxRenderedFrames)
+   if( ! _presentationSuppressed)
    {
-      MulleUILog( "Exiting on maxRenderedFrames %tu reached", _maxRenderedFrames);
-      exit( 0);
+      if( ++_renderedFrames == _maxRenderedFrames && _maxRenderedFrames)
+      {
+         MulleUILog( "Exiting on maxRenderedFrames %tu reached", _maxRenderedFrames);
+         _exitAfterFrame = YES;   // exit after dump and swap, not before
+      }
    }
    _isRendering = NO;
 

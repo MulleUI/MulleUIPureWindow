@@ -35,8 +35,8 @@ Equivalent `mulle-sde run` entrypoint:
 mulle-sde run --mulleui-frames 1 --mulleui-trace 20 demo
 ```
 
-- `--mulleui-trace 0` starts tracing at frame 0 and floods the log. Use
-  `--mulleui-trace-off` when you only need a bounded screenshot run.
+- `--mulleui-trace 0` starts tracing at frame 0 and floods the log. Tracing is
+  off by default; leave tracing flags out of a bounded screenshot run.
 - `--mulleui-frames` ignores the default `MULLE_SDE_RUN_TIMEOUT`; add
   `--timeout <s>` to impose a wall-clock limit.
 

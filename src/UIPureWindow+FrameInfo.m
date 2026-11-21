@@ -129,6 +129,17 @@
 }
 
 
+- (mulle_absolutetime_t) frameClockTime
+{
+   // Use the application clock so frame callbacks see the same time as timers
+   // and invocations. During --mulleui-fast-forward the application clock is
+   // simulated and advances by 1/frameRate per skipped frame; the wall clock
+   // does not. Without an application (early or application-less use) fall
+   // back to the wall clock.
+   return( _application ? [_application timestamp] : mulle_absolutetime_now());
+}
+
+
 //
 // this will ask the "real" window for its framebuffer size, window size
 // and window position
@@ -150,7 +161,7 @@
                                           info->window.framebufferSize.height);
    info->alpha         = 1.0;
 
-   info->now           = mulle_absolutetime_now();
+   info->now           = [self frameClockTime];
    info->refreshRate   = tmp.refreshRate;
    info->frameRate     = [self frameRate];
 }

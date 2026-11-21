@@ -369,16 +369,62 @@
 
 @implementation UIPureWindow( Debug)
 
+- (BOOL) dumpDebugFrameSelected   MULLE_OBJC_THREADSAFE_METHOD
+{
+   BOOL   selected;
+
+   if( _presentationSuppressed)
+      return( NO);
+
+   //
+   // A selector (UIPureWindowDumpFrameAtFrame) wins over the global
+   // UIWindowDebugDumpFrameToFile flag: the flag only means "dump every
+   // frame" when no selector is present. Otherwise a single requested frame
+   // combined with the flag would dump every frame.
+   //
+   selected = _mulle__rangeset_get_rangecount( &_dumpFrames) != 0;
+   if( selected)
+      return( _mulle__rangeset_contains( &_dumpFrames,
+                                         mulle_range_make_locations( _renderedFrames,
+                                                                     _renderedFrames)));
+   return( (_debuggingFlags & UIWindowDebugDumpFrameToFile) != 0);
+}
+
+
 - (void) dumpDebugFrameToFileSequence
 {
    id <UIPureWindowBitmapImage>   image;
+   BOOL                           selected;
 
-   if( ! (_debuggingFlags & UIWindowDebugDumpFrameToFile))
+   // one predicate for all four dump sites
+   selected = [self dumpDebugFrameSelected];
+   if( ! selected)
       return;
 
+   // a bare UIPureWindow has no bitmap image class, so skip the framebuffer
+   // readback entirely - it can not produce a file and can stall
+   if( ! [[self class] respondsToSelector:@selector( bitmapImageClass)] ||
+       ! [[self class] bitmapImageClass])
+   {
+      MulleUILog( "dump requested for frame %tu, but the window has no +bitmapImageClass",
+                  _renderedFrames);
+      return;
+   }
+
    image = [self screenshotBitmapImage];
-   if( image)
-      MulleUIWriteImageToPNGFileSequenceAsync( image, "refresh-image");
+   if( ! image)
+   {
+      MulleUILog( "dump requested for frame %tu, but the screenshot failed",
+                  _renderedFrames);
+      return;
+   }
+   {
+      // a frame-selected dump must be on disk before the exit that follows it
+      if( _mulle__rangeset_get_rangecount( &_dumpFrames) != 0)
+         MulleUIWriteImageToPNGFileSequence( image, "refresh-image");
+      else
+         MulleUIWriteImageToPNGFileSequenceAsync( image, "refresh-image");
+   }
 }
 
 @end

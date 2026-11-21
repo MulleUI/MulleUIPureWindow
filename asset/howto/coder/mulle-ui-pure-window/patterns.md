@@ -210,3 +210,51 @@ BOOL ok = [window writeScreenshotToPNGUTF8String:"frame.png"];
 
 - `screenshotBitmapImage` returns an object conforming to `UIPureWindowBitmapImage` which has `imageWithBitmap:freeWhenDone:` and `writeToPNGUTF8String:`.  
 - Call from the main thread after the render thread has finished a frame.
+
+## Fast-forward to a frame
+
+Waiting is the problem, not drawing: 370 frames at 60 Hz is six seconds per
+attempt. Let the window simulate that time instead of waiting for it.
+
+```
+UIPureWindowFastForwardFrames=370 UIPureWindowMaxRenderedFrames=1 $UI
+```
+
+- `UIPureWindowFastForwardFrames=N` runs N frames before the first presented one,
+  inside `-applicationDidAddWindow:`, before a render thread exists.
+- The clock step is `1 / frameRate`, captured before unsynced is forced. Keep the
+  raw rate for restoring: `UIWindowFrameRateSynced` is -INFINITY, so restoring
+  60.0 makes the window wait 60 seconds per frame.
+- Skipped frames present nothing: no clear, swap, dump, statistics or frame
+  counter, and no OS input polling. They are ordinary frames otherwise.
+- `UIPureWindowDumpFrameAtFrame=N` or `=A-B` dumps presented frames (1-based)
+  without needing `UIWindowDebuggingFlags`. It also accepts a comma-separated
+  list mixing numbers and ranges, e.g. `=20,40,60,160`; invalid tokens are
+  ignored with one log line.
+- When `UIPureWindowDumpFrameAtFrame` is set it selects frames even if
+  `UIWindowDebugDumpFrameToFile` (`0x08000000`) is also set. The flag means
+  "dump every frame" only when no selector is present.
+- `UIPureWindowExitAfterDump=YES` exits after the last selected dump frame has
+  been written and swapped, so a plain `UIPureWindowDumpFrameAtFrame=20` env-only
+  run stops on its own. Without it, an env-only selector run keeps going. The
+  runner enables the exit flag by default whenever a dump selector is present;
+  use `--no-exit-after-dump` to disable that default.
+- `--mulleui-dump-frames 720..730` takes absolute frames instead: it skips to
+  frame 720, dumps 720..730 and stops after them. A sparse list such as
+  `--mulleui-dump-frames 20,40,60` forwards between entries by default: it
+  fast-forwards to 20, dumps it, forwards to 40, dumps it, forwards to 60,
+  dumps it, then stops. Pass `--no-forward` to render continuously from 20
+  through 60 instead.
+- `--mulleui-dump-frame` does not skip. It waits for the requested presented
+  frame, and writes nothing if the run ends first. The runner stops after that
+  frame by default; pass `--no-exit-after-dump` if you want to keep running.
+- A selected dump range is written synchronously. Large ranges slow the loop and
+  can be cut short by a replay `terminate` or `--timeout`; keep the range small.
+- Fast-forward and `--mulleui-dump-frames` run before `UIEventPlayer` starts.
+  Do not combine them with `--replay` until replay advances on simulated time;
+  today the capture shows the wrong game state.
+- `UIPureWindowFrameRate=unsynced|async|synced|<hz>` sets the starting rate.
+- `[[UIApplication existingInstance] isTimeSimulated]` is YES during a skip.
+  Audio stays silent and nothing may sleep on the wall clock.
+- Dumping a frame needs `+bitmapImageClass` on the window class (`MulleUIGame`,
+  `MulleUIWidget`). Without it the dump is skipped and a log line says so.

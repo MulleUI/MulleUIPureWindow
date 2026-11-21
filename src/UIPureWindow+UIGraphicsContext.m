@@ -90,6 +90,7 @@
 
    options |= (_styleMask & UIWindowStyleForceEdgeAntiAlias) ? UIGraphicsEdgeAntiAliasing : 0;
    options |= (_styleMask & UIWindowStyleClearType)          ? UIGraphicsUseClearType : 0;
+   options |= (_styleMask & UIWindowStyleColorEmoji)         ? UIGraphicsUseColorEmoji : 0;
    options |= (_styleMask & UIWindowStyleStencilStrokes)     ? UIGraphicsUseStencilStrokes : 0;
 
    if( _offscreenStyleMask & UIWindowStyleTraceDrawCalls)
@@ -160,6 +161,7 @@
 
    options |= (_offscreenStyleMask & UIWindowStyleForceEdgeAntiAlias) ? UIGraphicsEdgeAntiAliasing : 0;
    options |= (_offscreenStyleMask & UIWindowStyleClearType)          ? UIGraphicsUseClearType : 0;
+   options |= (_offscreenStyleMask & UIWindowStyleColorEmoji)         ? UIGraphicsUseColorEmoji : 0;
    options |= (_offscreenStyleMask & UIWindowStyleStencilStrokes)     ? UIGraphicsUseStencilStrokes : 0;
 
    title = [self titleUTF8String];  // guaranteed to be non null!
@@ -228,6 +230,33 @@
    MulleWindowProfileEnd();
 
    return( context);
+}
+
+
+//
+// Ask the OS window for its no-draw context class. Created once, state set by
+// hand: activation would make the real OS context current for no reason.
+//
+- (id <UIGraphicsContext>) _nullRenderGraphicsContext
+{
+   Class   cls;
+
+   if( _nullContext)
+      return( _nullContext);
+
+   cls = [_OSWindow respondsToSelector:@selector( osNullGraphicsContextClass)]
+         ? [_OSWindow osNullGraphicsContextClass]
+         : Nil;
+   if( ! cls)
+      return( nil);
+
+   _nullContext = [[cls alloc] initWithOSGraphicsContext:_OSWindow
+                                         nameUTF8String:"fast-forward"
+                                                shareID:[_OSWindow shareID]
+                                                options:0];
+   [_nullContext setState:UIGraphicsContextActive|UIGraphicsContextAssociated];
+
+   return( _nullContext);
 }
 
 

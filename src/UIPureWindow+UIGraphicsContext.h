@@ -77,4 +77,10 @@
 - (id <UIGraphicsContext>) activateGraphicsContext:(id <UIGraphicsContext>) context
                                           OSWindow:(id<UIOSWindow>) OSWindow    MULLE_OBJC_THREADSAFE_METHOD;
 
+//
+// A context that runs the whole draw sequence but paints nothing. The class
+// comes from the OS window, because this project cannot name it.
+//
+- (id <UIGraphicsContext>) _nullRenderGraphicsContext;
+
 @end

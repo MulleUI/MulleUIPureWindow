@@ -207,7 +207,7 @@
                }
             }
 
-            if( _debuggingFlags & UIWindowDebugDumpFrameToFile)
+            if( [self dumpDebugFrameSelected])
             {
                mulle_buffer_do( buffer)
                {
@@ -218,7 +218,12 @@
                      mulle_buffer_add_char( buffer, '-');
                      mulle_buffer_slugify_utf8data( buffer, mulle_utf8data_make( s, -1));
                   }
-                  MulleUIWriteImageToPNGFileSequenceAsync( image, mulle_buffer_get_string( buffer));
+                  // a frame-selected dump must be on disk before the exit
+                  // that follows it, so write it synchronously
+                  if( _mulle__rangeset_get_rangecount( &_dumpFrames) != 0)
+                     MulleUIWriteImageToPNGFileSequence( image, mulle_buffer_get_string( buffer));
+                  else
+                     MulleUIWriteImageToPNGFileSequenceAsync( image, mulle_buffer_get_string( buffer));
                }
                // Can NOT dump "framebuffer" here as it's owned (thread affine)
                // to the render thread, not this (calling) thread. "image" is

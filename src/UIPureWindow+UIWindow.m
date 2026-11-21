@@ -171,6 +171,9 @@ mulle_relativetime_t    UIWindowGetAnimationRate( UIPureWindow *self)
             [self swapBuffers];
       }
 
+      if( _exitAfterFrame)
+         exit( 0);
+
       // if an empty event has hit us, we pass through here and also tell
       // the windowthread to check stuff
       if( _windowThread)
@@ -195,6 +198,20 @@ mulle_relativetime_t    UIWindowGetAnimationRate( UIPureWindow *self)
    }
    
    [_OSWindow getOSWindowInfo:&windowInfo];
+
+   //
+   // A frame rate limiter means "draw when something asked for a frame". If
+   // nothing did, there is nothing to pace and no reason to render: sleep
+   // until an event wakes us. Without this the volatile window redraws
+   // forever, because a frame time that is zero or already elapsed reads as
+   // "render now" and the swap interval makes us ask to be called right back.
+   //
+   if( _backingStore == UIWindowBackingStoreVolatile &&
+       windowInfo.frameRateLimiter &&
+       ! needsRefresh &&
+       ! [self needsDisplay])
+      return( INFINITY);
+
    fastestFrameRate   = UIOSWindowInfoGetFastestFrameRate( &windowInfo);
    remainingFrameTime = [self remainingFrameTime:now
                                        frameRate:fastestFrameRate
@@ -238,13 +255,19 @@ mulle_relativetime_t    UIWindowGetAnimationRate( UIPureWindow *self)
    }
    else
       [self swapBuffers];
+
+   if( _exitAfterFrame)
+      exit( 0);
+
    [self setNeedsDisplayBits:displayBits];
 
    flag = [self receivesMouseMotionEvents];
    [self setMouseMotionEventsEnabled:flag];
 
    // now is the old now...
-   UIWindowDisplayFrameStatisticsUpdate( &_mainThreadStatistics, now, mulle_absolutetime_now());
+   // fabricated timestamps would corrupt pacing for every later frame
+   if( ! _presentationSuppressed)
+      UIWindowDisplayFrameStatisticsUpdate( &_mainThreadStatistics, now, mulle_absolutetime_now());
 
    //
    // the UIApplication will notice the time spent and reduce remainingFrameTime

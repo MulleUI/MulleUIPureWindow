@@ -64,5 +64,12 @@
 // as processOneFrame
 - (void) renderAndSwapOneFrame;
 
+//
+// Fast-forward: run `frames` frames unsynced, advancing the application clock
+// by one frame duration each, with presentation suppressed. Must be called on
+// the main thread before a render thread exists.
+//
+- (void) advanceUnpacedByFrames:(NSUInteger) frames;
+
 @end
 

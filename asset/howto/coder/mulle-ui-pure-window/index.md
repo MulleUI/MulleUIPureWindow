@@ -17,7 +17,7 @@ mulle-sde api apropos InvocationQueue
 ## Local references
 
 - `README.md`
-- `asset/dox/TOC.md`
+- `asset/dox/api/toc/index.md`
 - `src/UIPureWindow.h`
 - `src/UIPureWindow+Render.h`
 - `src/UIPureWindow+Frame.h`

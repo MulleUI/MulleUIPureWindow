@@ -95,6 +95,16 @@ enum
 // offscreen-framebuffer dump.
 - (void) dumpDebugFrameToFileSequence;
 
+// YES if the current rendered frame should be dumped. A selector
+// (UIPureWindowDumpFrameAtFrame) wins over the UIWindowDebugDumpFrameToFile
+// "dump every frame" flag. In that case the dump is a selected one and must be
+// written synchronously (the run may exit right after it).
+//
+// Read-only over the dump selector, the frame counter and the debug flags, so
+// it is safe to call from the refreshing thread even though the window is TAO
+// affine to the render thread (see UIPureWindow+ThreadRefresh.m).
+- (BOOL) dumpDebugFrameSelected   MULLE_OBJC_THREADSAFE_METHOD;
+
 @end
 
 

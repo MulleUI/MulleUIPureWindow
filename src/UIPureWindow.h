@@ -34,6 +34,10 @@
 //
 #import "import.h"
 
+// struct mulle__rangeset holds the sparse frame selection from
+// UIPureWindowDumpFrameAtFrame (e.g. "20,40,60,160")
+#import <mulle-container/mulle--rangeset.h>
+
 // MEMO: technically MulleUIPureWindow could be part of MulleUIApplication.
 //       It's a separate project, because of size and the smaller testing
 //       scope.
@@ -134,6 +138,7 @@ typedef NSUInteger   UIWindowBackingStoreType;
     |UIWindowStyleAntiAlias \
     |UIWindowStyleStencilStrokes\
     |UIWindowStyleClearType\
+    |UIWindowStyleColorEmoji\
     |UIWindowOpenGLLibraryFallback)
 
 #define UIWindowStyleMaskDefault \
@@ -342,6 +347,18 @@ struct MulleClickDragDifferentiator
    NSUInteger                      _debugDisplayBits;
    NSUInteger                      _debugReturnBits;
    NSUInteger                      _renderedFrames;
+
+   // fast-forward: presentation is off while the clock is simulated
+   BOOL                            _presentationSuppressed;
+   BOOL                            _exitAfterFrame;
+   BOOL                            _didFastForward;
+   NSUInteger                      _fastForwardFrames;
+   // 1-based presented frames to dump, empty for none. Accepts single numbers,
+   // ranges ("a-b", "a..b") and comma-separated lists of these.
+   struct mulle__rangeset          _dumpFrames;
+   // set from UIPureWindowExitAfterDump: exit after the last selected frame
+   BOOL                            _exitAfterDump;
+   id <UIGraphicsContext>          _nullContext;
 
 // atomic variables accessed by both threads
 @protected

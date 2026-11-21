@@ -625,6 +625,8 @@ struct UIInputState   _inputState;
 {
    id <UIOSWindow>     _keyOSWindow;
    struct mulle_array  _windows;
+   BOOL                _timeIsSimulated;
+   mulle_absolutetime_t _simulatedTimestamp;
 }
 
 + (FakeApplication *) sharedInstance;
@@ -633,6 +635,10 @@ struct UIInputState   _inputState;
 - (void) addWindow:(UIPureWindow *) window;
 - (void) os_waitEventsWithTimeout:(mulle_relativetime_t) timeout;
 - (id <UIScreen>) primaryScreen;
+- (mulle_absolutetime_t) timestamp;
+- (BOOL) isTimeSimulated;
+- (void) setTimeSimulated:(BOOL) flag;
+- (void) advanceTimeBy:(mulle_relativetime_t) seconds;
 @end
 
 @implementation FakeApplication
@@ -686,6 +692,35 @@ struct UIInputState   _inputState;
 {
    // Return a basic fake screen
    return nil; // For simplicity - could implement FakeUIScreen if needed
+}
+
+- (mulle_absolutetime_t) timestamp
+{
+   if( ! _timeIsSimulated)
+      return( mulle_absolutetime_now());
+
+   return( _simulatedTimestamp);
+}
+
+- (BOOL) isTimeSimulated
+{
+   return( _timeIsSimulated);
+}
+
+- (void) setTimeSimulated:(BOOL) flag
+{
+   if( flag && ! _timeIsSimulated)
+      _simulatedTimestamp = mulle_absolutetime_now();
+
+   _timeIsSimulated = flag;
+}
+
+- (void) advanceTimeBy:(mulle_relativetime_t) seconds
+{
+   if( ! _timeIsSimulated)
+      [self setTimeSimulated:YES];
+
+   _simulatedTimestamp += seconds;
 }
 
 @end

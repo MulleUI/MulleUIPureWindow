@@ -277,7 +277,8 @@
    frameInfo     = CGFrameInfoSFMake( windowInfo->base.frame,
                                       windowInfo->base.framebufferSize,
                                       windowInfo->base.pixelRatio);
-   frameInfo.now = now;
+   // the game clock, not the wall clock (see -frameClockTime)
+   frameInfo.now = [self frameClockTime];
    returnBits    = [self renderWithFrameInfo:&frameInfo
                                  displayBits:displayBits];
    UIWindowDisplayFrameStatisticsUpdate( &_windowThreadStatistics,

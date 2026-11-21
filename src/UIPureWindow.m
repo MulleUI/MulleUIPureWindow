@@ -34,11 +34,14 @@
 //
 #define _GNU_SOURCE
 
+#include <ctype.h>
+
 #import "UIPureWindow.h"
 
 #import "UIPureWindow+DebugPrivate.h"
 #import "UIPureWindow+FrameInfo.h"
 #import "UIPureWindow+InvocationQueue.h"
+#import "UIPureWindow+OneFrame.h"
 #import "UIPureWindow+Render.h"
 #import "UIPureWindow+Thread.h"
 #import "UIPureWindow+NSTimer.h"
@@ -283,6 +286,100 @@ void   UIWindowDisplayFrameStatisticsUpdate( struct UIWindowFrameStatistics *sta
 
 
 
+//
+// Parse UIPureWindowDumpFrameAtFrame into set.
+//
+// Accepts single numbers ("12"), ranges ("12-30", "12..30") and
+// comma-separated lists mixing both ("20,40,60,160", "20..40,100,160").
+// Numbers are 1-based presented frames. Invalid or empty tokens are ignored
+// and reported once. Returns the number of bad tokens.
+//
+static unsigned int   parse_dump_frames( struct mulle__rangeset *set,
+                                         char *s,
+                                         struct mulle_allocator *allocator)
+{
+   char           *end;
+   char           *p;
+   char           *token;
+   char           *token_end;
+   char           *scan;
+   uintptr_t      from;
+   uintptr_t      to;
+   unsigned int   n_bad;
+
+   n_bad = 0;
+   token = s;
+   while( token && *token)
+   {
+      // isolate one comma-separated token [p, token_end)
+      scan = strchr( token, ',');
+      token_end = scan ? scan : &token[ strlen( token)];
+
+      p = token;
+      while( p < token_end && isspace( (unsigned char) *p))
+         p++;
+      while( token_end > p && isspace( (unsigned char) token_end[ -1]))
+         token_end--;
+
+      token = scan ? scan + 1 : NULL;
+
+      if( p == token_end)
+      {
+         n_bad++;
+         continue;
+      }
+
+      from = (uintptr_t) strtoul( p, &end, 10);
+      if( end == p)
+      {
+         n_bad++;   // no leading number
+         continue;
+      }
+
+      to = from;
+      if( end < token_end && ( *end == '.' || *end == '-'))
+      {
+         char   *range_start;
+
+         // accept "." ".." "-" before the range end
+         range_start = end;
+         while( range_start < token_end && *range_start == '.')
+            range_start++;
+         if( range_start < token_end && *range_start == '-')
+            range_start++;
+         if( range_start < token_end)
+         {
+            to  = (uintptr_t) strtoul( range_start, &end, 10);
+            if( end == range_start)
+            {
+               n_bad++;   // separator without a number
+               continue;
+            }
+         }
+      }
+
+      while( end < token_end && isspace( (unsigned char) *end))
+         end++;
+
+      if( end != token_end)
+      {
+         n_bad++;      // trailing junk
+         continue;
+      }
+      if( from == 0 || to == 0 || to < from)
+      {
+         n_bad++;      // invalid range
+         continue;
+      }
+      _mulle__rangeset_insert( set,
+                               mulle_range_make_locations( from, to),
+                               allocator);
+   }
+   return( n_bad);
+}
+
+
+
 - (void) _init
 {
    _asyncAnimationRate      = 1.0 / 60.0;
@@ -343,12 +440,65 @@ void   UIWindowDisplayFrameStatisticsUpdate( struct UIWindowFrameStatistics *sta
    ui_window_pointer_fifo_init( &_eventQueue);
    ui_window_pointer_fifo_init( &_timerQueue);
 
+   _mulle__rangeset_init( &_dumpFrames, 0, &mulle_default_allocator);
+
    [self _initInvocationQueues];
    [self _initResourceStorage:&_resourceStorage];
 
    s = getenv( "UIPureWindowMaxRenderedFrames");
    if( s)
       _maxRenderedFrames = atol( s);
+
+   s = getenv( "UIPureWindowFastForwardFrames");
+   if( s)
+      _fastForwardFrames = atol( s);
+
+   s = getenv( "UIPureWindowDumpFrameAtFrame");
+   if( s)
+   {
+      unsigned int   n_bad;
+
+      // "12", "12-30", "12..30", "20,40,60,160" of presented frames
+      n_bad = parse_dump_frames( &_dumpFrames, s, &mulle_default_allocator);
+      if( n_bad)
+         MulleUILog( "UIPureWindowDumpFrameAtFrame=%s: ignored %u invalid token(s)",
+                     s, n_bad);
+      if( _mulle__rangeset_get_rangecount( &_dumpFrames) != 0 &&
+          (_debuggingFlags & UIWindowDebugDumpFrameToFile))
+         MulleUILog( "UIPureWindowDumpFrameAtFrame selects frames; "
+                     "UIWindowDebugDumpFrameToFile (dump every frame) is ignored");
+   }
+
+   s = getenv( "UIPureWindowExitAfterDump");
+   if( s && *s)
+      _exitAfterDump = ! ( ! strcmp( s, "NO") || ! strcmp( s, "no") ||
+                           ! strcmp( s, "0")  || ! strcmp( s, "off"));
+
+   //
+   // Exit after the last selected dump frame, unless a lower
+   // UIPureWindowMaxRenderedFrames was requested explicitly.
+   //
+   if( _exitAfterDump && _mulle__rangeset_get_rangecount( &_dumpFrames) != 0)
+   {
+      NSUInteger   last;
+
+      last = (NSUInteger) _mulle__rangeset_get_last( &_dumpFrames);
+      if( ! _maxRenderedFrames || last < _maxRenderedFrames)
+         _maxRenderedFrames = last;
+   }
+
+   s = getenv( "UIPureWindowFrameRate");
+   if( s)
+   {
+      if( ! strcmp( s, "unsynced"))
+         [self setFrameRate:UIWindowFrameRateUnsynced];
+      else if( ! strcmp( s, "async"))
+         [self setFrameRate:UIWindowFrameRateAsync];
+      else if( ! strcmp( s, "synced"))
+         [self setFrameRate:UIWindowFrameRateSynced];
+      else
+         [self setFrameRate:atof( s)];
+   }
 
    s = getenv( "UIPureWindowStartTraceAtFrame");
    if( s)
@@ -744,6 +894,8 @@ void   UIWindowDisplayFrameStatisticsUpdate( struct UIWindowFrameStatistics *sta
    ui_window_pointer_fifo_done( &_timerQueue);
    ui_window_pointer_fifo_done( &_eventQueue);
 
+   _mulle__rangeset_done( &_dumpFrames, &mulle_default_allocator);
+
    UIWindowDestroyProfileQueue( _profileQueue);
    [_windowPropertyLock release];
 
@@ -837,6 +989,14 @@ void   UIWindowDisplayFrameStatisticsUpdate( struct UIWindowFrameStatistics *sta
    {
       [app setOSKeyWindow:_OSWindow];
    }
+
+   // here we have the clock and no render thread yet
+   if( _fastForwardFrames && ! _didFastForward)
+   {
+      _didFastForward = YES;
+      [self advanceUnpacedByFrames:_fastForwardFrames];
+   }
+
    [self startWindowThreadMainIfNeeded];
 }
 
