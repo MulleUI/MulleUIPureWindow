@@ -234,6 +234,14 @@
          break;
 
       case UIEventKeyF7 :
+         // With a render thread this event runs on that thread, but the
+         // window graphics context belongs to the main thread's -refresh.
+         // Record the request and let -refresh write the PNG.
+         if( _windowThread)
+         {
+            [self requestScreenshot];
+            return( nil);
+         }
          if( [self respondsToSelector:@selector( writeScreenshotToPNGUTF8String:)])
          {
             if( [self performSelector:@selector( writeScreenshotToPNGUTF8String:)
@@ -486,11 +494,11 @@
    if( flag)
       newDiscardEventsMask = discardEventsMask & ~UIEventTypeMotion;  // enable by clearing bit
    else
-      newDiscardEventsMask = discardEventsMask & UIEventTypeMotion;   // disable by setting bit
+      newDiscardEventsMask = discardEventsMask | UIEventTypeMotion;   // disable by setting bit
    if( newDiscardEventsMask != discardEventsMask)
    {
       UIWindowMouseMotionEventLog( nil, "%sbles mouse motion events", flag ? "en" : "dis");
-      [self setDiscardEventsMask:discardEventsMask];
+      [self setDiscardEventsMask:newDiscardEventsMask];
    }
 }
 

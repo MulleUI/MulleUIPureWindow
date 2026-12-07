@@ -79,11 +79,14 @@
 //
 - (BOOL) refresh
 {
+   struct CGBitmap          bitmap;
    BOOL                     isScaling;
    NSUInteger               color;
    CGRect                   imageFrame;
    CGRect                   rect;
    CGSize                   imageSize;
+   Class                    cls;
+   id <UIPureWindowBitmapImage> bitmapImage;
    id <UIGraphicsContext>   context;
    id <UIImage>             image;
    id <UIFramebuffer>       framebuffer;
@@ -229,6 +232,31 @@
                // to the render thread, not this (calling) thread. "image" is
                // the CGImage just blitted into our own window context, so
                // it's safe.
+            }
+
+            //
+            // F7 requested a screenshot. Only now, on the main thread with the
+            // window context active, can it be written. Read raw bytes from
+            // the presented framebuffer through that context: an image object
+            // would be tied to the render thread's context and abort when it
+            // is finalized here.
+            //
+            if( [self consumeScreenshotRequest])
+            {
+               cls = Nil;
+               if( [[self class] respondsToSelector:@selector( bitmapImageClass)])
+                  cls = (Class) [[self class] bitmapImageClass];
+               if( ! cls)
+                  UIWindowLog( "No +bitmapImageClass returned, no screenshot");
+               else
+               {
+                  bitmap      = [context RGBABytesBitmapOfFramebuffer:framebuffer
+                                                             allocator:NULL];
+                  bitmapImage = [cls imageWithBitmap:bitmap
+                                        freeWhenDone:YES];
+                  if( [bitmapImage writeToPNGUTF8String:"screenshot.png"])
+                     mulleui_log( "Saved \"screenshot.png\"\n");
+               }
             }
 
             UIWindowSwapLog( "Drew image %#@ of size %.1f %.1f into %.1f %.1f %.1f %.1f for refresh",

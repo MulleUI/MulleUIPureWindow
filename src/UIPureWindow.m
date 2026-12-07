@@ -415,6 +415,21 @@ static unsigned int   parse_dump_frames( struct mulle__rangeset *set,
    // not framebuffer size, the bounds need to stay in "user" render coordinates
    _bounds.size        = frame.size;
 
+   //
+   // Every window needs a defined background to clear to. Leaving it zero
+   // makes the clear color transparent black, so every pixel the content does
+   // not paint stays transparent. X11 and macOS use an opaque visual/window
+   // and drop the alpha channel, so they show those pixels as black anyway.
+   // Wayland hands the ARGB buffer to the compositor, which may blend it and
+   // let the desktop show through. Clearing to opaque black keeps the RGB
+   // that X11 and macOS already display, but makes the alpha channel match it.
+   // A window that was explicitly created with a transparent framebuffer
+   // keeps the transparent clear on purpose.
+   //
+   _backgroundHexColor = (CGHexColor) ((_styleMask & UIWindowStyleTransparent)
+                                       ? CGHexColorTransparent
+                                       : CGHexColorBlack);
+
    if( _debuggingFlags)
       MulleUILog( "_initWithFrame");
 
@@ -956,6 +971,35 @@ static unsigned int   parse_dump_frames( struct mulle__rangeset *set,
 - (struct MulleUIResourceStorage *) _resourceStorage  MULLE_OBJC_THREADSAFE_METHOD
 {
    return( &_resourceStorage);
+}
+
+
+#pragma mark - Pasteboard
+
+//
+// The clipboard selectors are part of the UIWindow contract, but they are
+// forwarded to the OS window. A backend without a system clipboard must
+// degrade to "no clipboard" instead of aborting with an unknown method.
+//
+- (char *) pasteboardCString
+{
+   id   osWindow;
+
+   osWindow = (id) _OSWindow;
+   if( ! [osWindow respondsToSelector:@selector( pasteboardCString)])
+      return( NULL);
+
+   return( [osWindow pasteboardCString]);
+}
+
+
+- (void) setPasteboardCString:(char *) s
+{
+   id   osWindow;
+
+   osWindow = (id) _OSWindow;
+   if( [osWindow respondsToSelector:@selector( setPasteboardCString:)])
+      [osWindow setPasteboardCString:s];
 }
 
 

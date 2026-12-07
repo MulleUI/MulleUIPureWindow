@@ -118,6 +118,15 @@
 - (id <UIPureWindowBitmapImage>) screenshotBitmapImage;
 - (BOOL) writeScreenshotToPNGUTF8String:(char *) filename;
 
+//
+// requestScreenshot is safe to call from any thread. With a render thread,
+// the actual capture is deferred to -refresh on the main thread, because the
+// window graphics context belongs to that thread. -consumeScreenshotRequest
+// returns and clears a pending request (main thread, inside -refresh).
+//
+- (void) requestScreenshot                MULLE_OBJC_THREADSAFE_METHOD;
+- (BOOL) consumeScreenshotRequest         MULLE_OBJC_THREADSAFE_METHOD;
+
 @end
 
 

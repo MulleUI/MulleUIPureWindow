@@ -141,6 +141,39 @@
 }
 
 
+//
+// With a render thread, -screenshotBitmap must not run here: it activates the
+// window graphics context, which -refresh owns on the main thread. So only
+// record the request and let -refresh (main thread) write the PNG.
+//
+- (void) requestScreenshot
+{
+   _mulle_atomic_pointer_write( &_needsScreenshot, (void *) 1);
+
+   // Ask the main thread to refresh and swap the already rendered framebuffer
+   // so it can write the PNG there. Do not force a new render: a screenshot
+   // captures the current frame, and an extra render races the framebuffer
+   // recycle path.
+   [self setNeedsRefresh];
+   [UIEvent sendEmptyEvent];
+}
+
+
+- (BOOL) consumeScreenshotRequest
+{
+   void   *value;
+
+   for(;;)
+   {
+      value = _mulle_atomic_pointer_read( &_needsScreenshot);
+      if( ! value)
+         return( NO);
+      if( _mulle_atomic_pointer_cas( &_needsScreenshot, (void *) 0, value))
+         return( YES);
+   }
+}
+
+
 /***
  *** SWAP
  ***

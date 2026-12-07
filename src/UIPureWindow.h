@@ -366,6 +366,9 @@ struct MulleClickDragDifferentiator
    mulle_atomic_pointer_t          _needsDisplay;
    // we have a fresh framebuffer drawn, pls2swap
    mulle_atomic_pointer_t          _needsRefresh;
+   // a screenshot was requested (F7). It is captured in -refresh on the main
+   // thread, where the window context and the blitted image are valid.
+   mulle_atomic_pointer_t          _needsScreenshot;
 
    mulle_atomic_pointer_t          _propertyChanges;
 
@@ -467,6 +470,9 @@ struct MulleClickDragDifferentiator
 // CGContentModeCenterPoint can be better for non-resizable content
 // Accessed my main thread, therefore both are lock protected
 @property( assign) CGContentMode                   refreshContentMode   MULLE_OBJC_THREADSAFE_PROPERTY;
+// color used to clear the framebuffer. Defaults to opaque black (the RGB an
+// opaque X11/macOS window already shows for a transparent clear), or to
+// transparent for windows created with UIWindowStyleTransparent
 @property( assign) CGHexColor                      backgroundHexColor   MULLE_OBJC_THREADSAFE_PROPERTY;
 
 // what's the difference to alpha ? An alpha value of 1.0 does not mean

@@ -169,7 +169,7 @@
          }
       }
 
-      if( diff >= 0.0)
+      if( diff <= 0.0)
       {
 #ifdef PROCESS_EVENT_DEBUG
          MulleUILog( "stop processing events, timeout reached (setNeedsDisplay)");
@@ -282,7 +282,10 @@
 
       // deferred from renderWithFrameInfo:, so the dump above still happens
       if( _exitAfterFrame)
-         exit( 0);
+      {
+         _exitAfterFrame = NO;
+         [[self application] requestTerminate];
+      }
    }
 
    [self setNeedsDisplayBits:displayBits];

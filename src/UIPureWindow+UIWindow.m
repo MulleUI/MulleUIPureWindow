@@ -172,7 +172,10 @@ mulle_relativetime_t    UIWindowGetAnimationRate( UIPureWindow *self)
       }
 
       if( _exitAfterFrame)
-         exit( 0);
+      {
+         _exitAfterFrame = NO;
+         [[self application] requestTerminate];
+      }
 
       // if an empty event has hit us, we pass through here and also tell
       // the windowthread to check stuff
@@ -257,7 +260,10 @@ mulle_relativetime_t    UIWindowGetAnimationRate( UIPureWindow *self)
       [self swapBuffers];
 
    if( _exitAfterFrame)
-      exit( 0);
+   {
+      _exitAfterFrame = NO;
+      [[self application] requestTerminate];
+   }
 
    [self setNeedsDisplayBits:displayBits];
 
