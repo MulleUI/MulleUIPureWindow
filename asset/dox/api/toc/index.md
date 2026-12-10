@@ -53,7 +53,7 @@ Windows support MulleUIResourceMap protocol for storing context-specific resourc
 ### 3.1. `UIPureWindow.h` - Main Window Class
 
 Version macro:
-- `#define MULLE_UI_PURE_WINDOW_VERSION  ((0UL << 20) | (1 << 8) | 1)`
+- `#define MULLE_UI_PURE_WINDOW_VERSION  ((0UL << 20) | (2 << 8) | 0)`
 
 Name buffer length macro:
 - `#define s_UIPureWindowNonLockingName   64`
@@ -80,7 +80,7 @@ Window Appearance:
 - `@property char *titleUTF8String` - Window title (thread-safe)
 - `@property UICursor *cursor` - Current cursor (thread-safe)
 - `@property UICursor *defaultCursor` - Fallback cursor when none set
-- `@property CGHexColor backgroundHexColor` - Background color (thread-safe)
+- `@property CGHexColor backgroundHexColor` - Color used to clear the framebuffer (thread-safe). Defaults to opaque black (the RGB an opaque X11/macOS window already shows for a transparent clear), or to transparent for windows created with `UIWindowStyleTransparent`
 - `@property BOOL opaque` - If YES, framebuffer doesn't need color clearing
 
 Rendering Configuration:
@@ -140,6 +140,7 @@ Style masks combine flags:
 - `UIWindowStyleAntiAlias` - Enable antialiasing
 - `UIWindowStyleStencilStrokes` - Use stencil buffer for strokes
 - `UIWindowStyleClearType` - Enable subpixel rendering
+- `UIWindowStyleColorEmoji` - Enable color emoji rendering
 - `UIWindowOpenGLLibraryFallback` - Fallback to older OpenGL
 - `UIWindowStyleInputPolling` - Enable polled mouse state
 - `UIWindowStyleMaskDefault` - Recommended defaults (includes Retained)
@@ -482,6 +483,14 @@ render_requestFakeMouseEventIfNeeded
 
 // Capture and write screenshot to PNG file
 - (BOOL) writeScreenshotToPNGUTF8String:(char *) filename;
+
+// Request a screenshot from any thread. With a render thread the actual
+// capture is deferred to -refresh on the main thread, because the window
+// graphics context belongs to that thread.
+- (void) requestScreenshot                MULLE_OBJC_THREADSAFE_METHOD;
+
+// Returns and clears a pending screenshot request (main thread, inside -refresh).
+- (BOOL) consumeScreenshotRequest         MULLE_OBJC_THREADSAFE_METHOD;
 ```
 
 #### `@protocol UIPureWindowBitmapImage`
@@ -621,6 +630,10 @@ Place NSAutoreleasePool between activate and deactivate to properly release temp
 // Advanced: activate custom context
 - (id<UIGraphicsContext>) activateGraphicsContext:(id<UIGraphicsContext>) context
                                          OSWindow:(id<UIOSWindow>) OSWindow; // Thread-safe
+
+// A context that runs the whole draw sequence but paints nothing. The class
+// comes from the OS window, because this project cannot name it.
+- (id <UIGraphicsContext>) _nullRenderGraphicsContext;
 ```
 
 ### 3.8. `UIPureWindow+FrameInfo.h` - Frame Timing
@@ -630,6 +643,12 @@ Place NSAutoreleasePool between activate and deactivate to properly release temp
 
 **Methods:**
 ```c
+// The single source for CGFrameInfo.now. Returns the application clock, so
+// during --mulleui-fast-forward the frame callback sees the same (simulated)
+// time as timers and invocations. Falls back to the wall clock when there is
+// no application (early or application-less use).
+- (mulle_absolutetime_t) frameClockTime   MULLE_OBJC_THREADSAFE_METHOD;
+
 // Get current frame info snapshot
 - (void) getFrameInfo:(struct CGFrameInfo *) info;           // Thread-safe
 
@@ -796,6 +815,11 @@ Place NSAutoreleasePool between activate and deactivate to properly release temp
 
 // Render and swap one frame (no event handling)
 - (void) renderAndSwapOneFrame;
+
+// Fast-forward: run `frames` frames unsynced, advancing the application clock
+// by one frame duration each, with presentation suppressed. Must be called on
+// the main thread before a render thread exists.
+- (void) advanceUnpacedByFrames:(NSUInteger) frames;
 ```
 
 **Return Value:** `processOneFrame` returns NO if window should close.
