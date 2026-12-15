@@ -6,7 +6,6 @@
       language="c";
       dialect="objc";
       name="MulleUIPureWindow";
-      version="0.2.0";
       user="MulleUI";
       repo="MulleUIPureWindow";
       homepage="https://github.com/MulleUI/MulleUIPureWindow";
