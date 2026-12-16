@@ -32,7 +32,7 @@ The main thread handles:
 - Buffer swapping and refresh requests
 
 ### Synchronization Primitives
-- **Atomic flags**: `_needsDisplay` (render request), `_needsRefresh` (swap request), `_propertyChanges`
+- **Atomic flags**: `_needsDisplay` (render request), `_needsRefresh` (swap request), `_propertyChanges` (pending property updates; the empty wake-up event is only posted while an OS window still exists, so property changes made after `-finalize`/`_finalizeOSWindows` has destroyed it do not leave an undispatched event behind — posting one then was a leak)
 - **Lock-free FIFOs**: 128-element pointer queues for events and timers (single producer/single consumer)
 - **Property lock**: NSLock for window properties accessed from both threads
 - **Window thread lock**: NSConditionLock for thread lifecycle management
