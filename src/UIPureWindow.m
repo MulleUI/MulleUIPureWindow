@@ -1398,8 +1398,15 @@ static void   setPropertyChangesBit( UIPureWindow *self, NSUInteger bit)
          setPropertyChangesBit( self, bit);
    }
 
+   //
    // only lower bits send events
-   if( changed)
+   //
+   // Don't send if there is no OS window (anymore). -finalize clears the
+   // clearable properties after _finalizeOSWindows has destroyed the OS
+   // window. Posting an empty event then leaves an undispatched Wayland sync
+   // callback behind, which is a leak.
+   //
+   if( changed && _OSWindow)
       [UIEvent sendEmptyEvent];
    return( changed);
 }
