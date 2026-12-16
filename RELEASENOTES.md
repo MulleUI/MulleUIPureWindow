@@ -4,6 +4,12 @@
 
 
 
+
+
+
+
+
+
 * README now documents adding MulleUIPureWindow as a CMake subproject via FetchContent, alongside the existing mulle-sde add path
 * API reference documents thread-safe screenshot requests: requestScreenshot from any thread plus consumeScreenshotRequest on the main thread during refresh
 * API reference documents frameClockTime, the single source for CGFrameInfo.now that also honors the simulated clock during fast-forward
